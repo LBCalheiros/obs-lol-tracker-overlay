@@ -78,6 +78,8 @@ CACHE_TTL_SECONDS=60
 ADMIN_USER=admin
 ADMIN_PASSWORD=SUA_SENHA_FORTE
 SESSION_SECRET=SEGREDO_ALEATORIO_LONGO
+RENDER_API_KEY=rnd_SUA_CHAVE_RENDER
+RENDER_SERVICE_ID=srv-SEU_SERVICE_ID
 ```
 
 ## Painel de configuração em tempo de execução (`/admin`)
@@ -86,11 +88,9 @@ O projeto conta com um painel administrativo protegido para trocar o jogador exi
 
 - **Autenticação estática**: login com usuário único validado contra `ADMIN_USER` e `ADMIN_PASSWORD`.
 - **Cookie de sessão assinado**: ao autenticar em `/admin/login`, o servidor define um cookie assinado com `SESSION_SECRET` (`HttpOnly`, `SameSite=Lax` e `Secure` em produção).
-- **Estado mutável em memória**: `RIOT_GAME_NAME` e `RIOT_TAG_LINE` são carregados das variáveis de ambiente ao iniciar o servidor e podem ser editados em tempo real em `/admin` (`POST /admin/config`).
+- **Estado mutável e persistência na Render**: `RIOT_GAME_NAME` e `RIOT_TAG_LINE` são carregados das variáveis de ambiente ao iniciar o servidor e podem ser editados em tempo real em `/admin` (`POST /admin/config`). Quando `RENDER_API_KEY` e `RENDER_SERVICE_ID` estão configurados, o servidor também persiste apenas essas duas variáveis na API da Render (`PUT /v1/services/{RENDER_SERVICE_ID}/env-vars/{key}`), preservando as demais variáveis e sobrevivendo a reinicializações ou hibernações sem banco de dados. Se a API da Render falhar ou as variáveis da Render não estiverem configuradas, a alteração continua ativa em memória e um aviso é exibido no painel.
 - **Invalidação imediata de cache**: ao salvar um novo Riot ID, o cache controlado por `CACHE_TTL_SECONDS` é limpo automaticamente para que `/api/overlay` e o overlay exibam o novo jogador na hora.
 - **Logout**: botão para encerrar a sessão e limpar o cookie (`POST /admin/logout`).
-
-> **Nota**: Como o estado é mantido em memória (sem banco de dados), ao reiniciar o servidor os valores voltam para `RIOT_GAME_NAME` e `RIOT_TAG_LINE` definidos nas variáveis de ambiente.
 
 ## Adicionar e remover informações
 

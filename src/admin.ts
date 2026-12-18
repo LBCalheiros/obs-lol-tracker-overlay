@@ -8,7 +8,7 @@ import {
   requireAdminAuth,
   verifyCredentials,
 } from "./auth.js";
-import { getRiotId, setRiotId } from "./state.js";
+import { getRiotId, persistRiotIdToRender, setRiotId } from "./state.js";
 
 interface AdminRouterOptions {
   onConfigUpdated: () => void;
@@ -117,6 +117,11 @@ function renderPage(title: string, body: string): string {
       border: 1px solid rgba(34, 197, 94, 0.4);
       color: #86efac;
     }
+    .alert.warning {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
     .links {
       margin-top: 16px;
       text-align: center;
@@ -163,13 +168,16 @@ function renderConfigHtml(options: {
   gameName: string;
   tagLine: string;
   saved?: boolean;
+  warningMessage?: string;
   errorMessage?: string;
 }): string {
   const alert = options.errorMessage
     ? `<div class="alert error">${escapeHtml(options.errorMessage)}</div>`
-    : options.saved
-      ? `<div class="alert success">Riot ID atualizado e cache invalidado com sucesso.</div>`
-      : "";
+    : options.warningMessage
+      ? `<div class="alert warning">${escapeHtml(options.warningMessage)}</div>`
+      : options.saved
+        ? `<div class="alert success">Riot ID atualizado, cache invalidado e salvo na Render com sucesso.</div>`
+        : "";
 
   return renderPage(
     "Configuração - Admin Overlay",
@@ -178,12 +186,17 @@ function renderConfigHtml(options: {
     ${alert}
     <form method="POST" action="/admin/config">
       <label for="gameName">RIOT_GAME_NAME</label>
-      <input id="gameName" name="gameName" type="text" value="${escapeHtml(options.gameName)}" required />
+      <input id="gameName" name="gameName" type="text" value="${escapeHtml(options.gameName)}" />
 
       <label for="tagLine">RIOT_TAG_LINE</label>
-      <input id="tagLine" name="tagLine" type="text" value="${escapeHtml(options.tagLine)}" required />
+      <input id="tagLine" name="tagLine" type="text" value="${escapeHtml(options.tagLine)}" />
 
       <button type="submit">Salvar alterações</button>
+    </form>
+    <form method="POST" action="/admin/config">
+      <input type="hidden" name="gameName" value="" />
+      <input type="hidden" name="tagLine" value="" />
+      <button type="submit" class="secondary">Limpar</button>
     </form>
     <form method="POST" action="/admin/logout">
       <button type="submit" class="secondary">Sair (Logout)</button>
@@ -249,30 +262,30 @@ export function createAdminRouter({ onConfigUpdated }: AdminRouterOptions): Rout
   router.get("/", requireAdminAuth, (req, res) => {
     const { gameName, tagLine } = getRiotId();
     const saved = req.query.saved === "1";
+    const warningMessage =
+      typeof req.query.warning === "string" && req.query.warning
+        ? req.query.warning
+        : undefined;
 
-    res.send(renderConfigHtml({ gameName, tagLine, saved }));
+    res.send(renderConfigHtml({ gameName, tagLine, saved, warningMessage }));
   });
 
-  router.post("/config", requireAdminAuth, (req, res) => {
+  router.post("/config", requireAdminAuth, async (req, res) => {
     const gameName =
       typeof req.body?.gameName === "string" ? req.body.gameName.trim() : "";
     const tagLine =
       typeof req.body?.tagLine === "string" ? req.body.tagLine.trim() : "";
 
-    if (!gameName || !tagLine) {
-      const current = getRiotId();
-      res.status(400).send(
-        renderConfigHtml({
-          gameName: gameName || current.gameName,
-          tagLine: tagLine || current.tagLine,
-          errorMessage: "RIOT_GAME_NAME e RIOT_TAG_LINE são obrigatórios.",
-        }),
+    setRiotId(gameName, tagLine);
+    onConfigUpdated();
+
+    const persistResult = await persistRiotIdToRender(gameName, tagLine);
+    if (!persistResult.persisted && persistResult.warning) {
+      res.redirect(
+        `/admin?saved=1&warning=${encodeURIComponent(persistResult.warning)}`,
       );
       return;
     }
-
-    setRiotId(gameName, tagLine);
-    onConfigUpdated();
 
     res.redirect("/admin?saved=1");
   });

@@ -51,7 +51,15 @@ async function buildOverlayData() {
   const { gameName, tagLine } = getRiotId();
 
   if (!gameName || !tagLine) {
-    throw new Error("RIOT_GAME_NAME ou RIOT_TAG_LINE não configurado.");
+    return {
+      configured: false,
+      player: {
+        gameName: "",
+        tagLine: "",
+      },
+      rank: null,
+      matches: [],
+    };
   }
 
   // 1. Encontrar a conta pelo Riot ID
