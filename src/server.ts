@@ -9,19 +9,23 @@ import {
   getMatchIds,
   getMatch,
 } from "./riot.js";
+import { createAdminRouter } from "./admin.js";
+import { getRiotId } from "./state.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const PORT = Number(process.env.PORT ?? 3000);
 const CACHE_TTL = Number(process.env.CACHE_TTL_SECONDS ?? 60) * 1000;
-
-const GAME_NAME = process.env.RIOT_GAME_NAME;
-const TAG_LINE = process.env.RIOT_TAG_LINE;
 
 let cache: {
   expiresAt: number;
   data: unknown;
 } | null = null;
+
+function clearOverlayCache(): void {
+  cache = null;
+}
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -44,12 +48,14 @@ function queueName(queueId: number): string {
 }
 
 async function buildOverlayData() {
-  if (!GAME_NAME || !TAG_LINE) {
+  const { gameName, tagLine } = getRiotId();
+
+  if (!gameName || !tagLine) {
     throw new Error("RIOT_GAME_NAME ou RIOT_TAG_LINE não configurado.");
   }
 
   // 1. Encontrar a conta pelo Riot ID
-  const account = await getAccountByRiotId(GAME_NAME, TAG_LINE);
+  const account = await getAccountByRiotId(gameName, tagLine);
 
   // 2. Buscar elo
   const league = await getLeagueByPuuid(account.puuid);
@@ -135,6 +141,9 @@ app.get("/api/overlay", async (_req, res) => {
     });
   }
 });
+
+// Painel administrativo para configuração em tempo de execução
+app.use("/admin", createAdminRouter({ onConfigUpdated: clearOverlayCache }));
 
 // Localização da pasta public
 const __filename = fileURLToPath(import.meta.url);

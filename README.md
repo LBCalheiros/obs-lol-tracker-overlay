@@ -75,7 +75,23 @@ RIOT_PLATFORM=br1
 RIOT_REGION=americas
 PORT=3000
 CACHE_TTL_SECONDS=60
+ADMIN_USER=admin
+ADMIN_PASSWORD=SUA_SENHA_FORTE
+SESSION_SECRET=SEGREDO_ALEATORIO_LONGO
 ```
+
+## Painel de configuração em tempo de execução (`/admin`)
+
+O projeto conta com um painel administrativo protegido para trocar o jogador exibido no overlay sem precisar reiniciar o servidor ou alterar variáveis no painel de hospedagem:
+
+- **Autenticação estática**: login com usuário único validado contra `ADMIN_USER` e `ADMIN_PASSWORD`.
+- **Cookie de sessão assinado**: ao autenticar em `/admin/login`, o servidor define um cookie assinado com `SESSION_SECRET` (`HttpOnly`, `SameSite=Lax` e `Secure` em produção).
+- **Estado mutável em memória**: `RIOT_GAME_NAME` e `RIOT_TAG_LINE` são carregados das variáveis de ambiente ao iniciar o servidor e podem ser editados em tempo real em `/admin` (`POST /admin/config`).
+- **Invalidação imediata de cache**: ao salvar um novo Riot ID, o cache controlado por `CACHE_TTL_SECONDS` é limpo automaticamente para que `/api/overlay` e o overlay exibam o novo jogador na hora.
+- **Logout**: botão para encerrar a sessão e limpar o cookie (`POST /admin/logout`).
+
+> **Nota**: Como o estado é mantido em memória (sem banco de dados), ao reiniciar o servidor os valores voltam para `RIOT_GAME_NAME` e `RIOT_TAG_LINE` definidos nas variáveis de ambiente.
+
 ## Adicionar e remover informações
 
 Para adicionar/remover KDA, tempo da partida, nome do campeão, etc.
